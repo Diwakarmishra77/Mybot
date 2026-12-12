@@ -15,6 +15,10 @@ def run_web():
     port = int(os.environ.get("PORT", 8080))
     app_web.run(host="0.0.0.0", port=port)
 
+def split_artists(raw):
+    parts = re.split(r'\s*,\s*|\s+&\s+', raw)
+    return [p.strip() for p in parts if p.strip()]
+
 async def search_album(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.message.text.strip()
     album = None
@@ -43,28 +47,49 @@ async def search_album(update: Update, context: ContextTypes.DEFAULT_TYPE):
     cover = album['artworkUrl100'].replace('100x100', '600x600')
 
     artists = []
+    for name in split_artists(album['artistName']):
+        if name not in artists:
+            artists.append(name)
+
+    total_ms = 0
     for item in tracks_data['results'][1:]:
-        if item['artistName'] not in artists:
-            artists.append(item['artistName'])
-    if not artists:
-        artists = [album['artistName']]
+        total_ms += item.get('trackTimeMillis', 0)
+        for name in split_artists(item['artistName']):
+            if name not in artists:
+                artists.append(name)
 
     artist_text = ", ".join(artists)
     artist_hashtags = "\n".join("#" + ''.join(e for e in a if e.isalnum()) for a in artists)
-    album_hashtag = ''.join(e for e in album['collectionName'] if e.isalnum())
+
+    clean_name = re.sub(r'\s*-\s*(EP|Single)$', '', album['collectionName'], flags=re.I)
+    album_hashtag = ''.join(e for e in clean_name if e.isalnum())
     explicit = "Yes" if album.get('collectionExplicitness') == 'explicit' else "No"
 
-    text = (
-        f"💾 Album Title: {album['collectionName']}\n"
-        f"🧑‍🎤 Artist: {artist_text}\n"
-        f"📅 Release Date: {album['releaseDate'][:10]}\n"
-        f"🅰️ Explicit Lyrics: {explicit}\n"
-        f"🔢 Tracks Amount: {album['trackCount']}\n"
-        f"🎭 Genres: {album['primaryGenreName']}\n"
-        f"#{album_hashtag}\n"
-        f"{artist_hashtags}\n"
-        f"@losslessmusi2"
-    )
+    total_seconds = total_ms // 1000
+    duration = f"{total_seconds // 60}:{total_seconds % 60:02d}"
+
+    label = ""
+    copyright_text = album.get('copyright', '')
+    m = re.search(r'\d{4}\s+(.+)', copyright_text)
+    if m:
+        label = m.group(1).strip()
+
+    lines = [
+        f"💾 Album Title: {album['collectionName']}",
+        f"🧑‍🎤 Artist: {artist_text}",
+        f"📅 Release Date: {album['releaseDate'][:10]}",
+        f"🅰️ Explicit Lyrics: {explicit}",
+        f"🔢 Tracks Amount: {album['trackCount']}",
+        f"🎭 Genres: {album['primaryGenreName']}",
+    ]
+    if label:
+        lines.append(f"🏷️ Label: {label}")
+    lines.append(f"⏱️ Total Duration: {duration}")
+    lines.append(f"#{album_hashtag}")
+    lines.append(artist_hashtags)
+    lines.append("@losslessmusi2")
+
+    text = "\n".join(lines)
     await update.message.reply_photo(photo=cover, caption=text)
 
 if __name__ == "__main__":
