@@ -90,7 +90,7 @@ async def search_album(update: Update, context: ContextTypes.DEFAULT_TYPE):
     lines.append("@losslessmusi2")
 
     text = "\n".join(lines)
-    await update.message.reply_document(document=cover, caption=text)
+    await update.message.reply_photo(photo=cover, caption=text)
 
 if __name__ == "__main__":
     Thread(target=run_web).start()
