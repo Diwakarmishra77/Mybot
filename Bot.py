@@ -44,7 +44,7 @@ async def search_album(update: Update, context: ContextTypes.DEFAULT_TYPE):
         lookup_url = f"https://itunes.apple.com/lookup?id={album_id}&entity=song&country=IN"
         tracks_data = requests.get(lookup_url).json()
 
-    cover = album['artworkUrl100'].replace('100x100', '600x600')
+    cover = album['artworkUrl100'].replace('100x100', '3000x3000')
 
     artists = []
     for name in split_artists(album['artistName']):
@@ -59,7 +59,7 @@ async def search_album(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 artists.append(name)
 
     artist_text = ", ".join(artists)
-    artist_hashtags = "\n".join("#" + ''.join(e for e in a if e.isalnum()) for a in artists)
+    artist_hashtags = " ".join("#" + ''.join(e for e in a if e.isalnum()) for a in artists)
 
     clean_name = re.sub(r'\s*-\s*(EP|Single)$', '', album['collectionName'], flags=re.I)
     album_hashtag = ''.join(e for e in clean_name if e.isalnum())
@@ -90,7 +90,7 @@ async def search_album(update: Update, context: ContextTypes.DEFAULT_TYPE):
     lines.append("@losslessmusi2")
 
     text = "\n".join(lines)
-    await update.message.reply_photo(photo=cover, caption=text)
+    await update.message.reply_document(document=cover, caption=text)
 
 if __name__ == "__main__":
     Thread(target=run_web).start()
